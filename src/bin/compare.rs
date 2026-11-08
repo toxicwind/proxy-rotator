@@ -43,7 +43,7 @@ async fn main() {
     let providers: Vec<Box<dyn Provider>> = vec![
         Box::new(proxy_rotator::providers::proxmint::ProxmintProvider { limit, ..Default::default() }),
         Box::new(proxy_rotator::providers::zuli::ZuliProvider { limit }),
-        Box::new(proxy_rotator::providers::crawlex::CrawlexProvider::default()),
+        Box::new(proxy_rotator::providers::crawlex::CrawlexProvider { path: Some("fixtures/proxy-seed.list".into()) }),
     ];
 
     let client = reqwest::Client::builder().build().unwrap();
