@@ -296,6 +296,26 @@ pub fn best_route(
     )
 }
 
+/// Country-condensed sampling: keep only the best (lowest total) proxy per
+/// country so a single geo-allowlist probe covers the whole country without
+/// wasting budget on its slower members.
+pub fn dedupe_by_country(probes: Vec<(RouteProbe, crate::Proxy)>) -> Vec<(RouteProbe, crate::Proxy)> {
+    let mut best: std::collections::HashMap<String, (RouteProbe, crate::Proxy)> = std::collections::HashMap::new();
+    for entry in probes {
+        let country = entry.1.country.clone().unwrap_or_default();
+        let better = match best.get(&country) {
+            Some((existing, _)) => entry.0.total_ms.unwrap_or(u64::MAX) < existing.total_ms.unwrap_or(u64::MAX),
+            None => true,
+        };
+        if better {
+            best.insert(country, entry);
+        }
+    }
+    let mut out: Vec<_> = best.into_values().collect();
+    out.sort_by_key(|(p, _)| p.total_ms.unwrap_or(u64::MAX));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,5 +364,29 @@ mod tests {
         let all = vec![chained.clone(), single.clone(), direct.clone()];
         let winner = all.into_iter().min_by_key(|p| p.total_ms.unwrap_or(u64::MAX)).unwrap();
         assert_eq!(winner.route.label(), "direct");
+    }
+
+    #[test]
+    fn dedupe_keeps_fastest_per_country() {
+        let mk = |host: &str, cc: &str, ms: u64| {
+            let p = super::Proxy::new("http", host, 8080).with_country(cc);
+            let pr = RouteProbe {
+                route: Route::single(p.clone()),
+                ok: true,
+                segments: vec![("box->proxy".into(), ms / 2), ("proxy->xtream".into(), ms - ms / 2)],
+                total_ms: Some(ms),
+            };
+            (pr, p)
+        };
+        let probes = vec![
+            mk("us-fast", "us", 100),
+            mk("us-slow", "us", 800),
+            mk("de-one", "de", 250),
+            mk("us-mid", "us", 400),
+        ];
+        let condensed = dedupe_by_country(probes);
+        assert_eq!(condensed.len(), 2, "one per country");
+        assert_eq!(condensed[0].1.host, "us-fast", "fastest us kept");
+        assert_eq!(condensed[1].1.host, "de-one");
     }
 }

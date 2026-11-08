@@ -23,3 +23,8 @@ Rotator consumption: `CrawlexProvider { path: "fixtures/proxy-seed.list" }` (com
 - seeded monosans top-30: pass=0 (000 dead-here + 407 + 503).
 - Conclusion: free pools do not unlock this allowlist; next lanes = residential /
   country-condensed probing / stream mirrors ([Opc.x] variants).
+
+## Country-condensed geo probing lane (2026-11-09)
+`dedupe_by_country(probes)`: keep the fastest per country before probing, so a
+single probe learns the country's allowlist verdict without wasting budget on
+its slower peers (allowlist-learning lane for 2xx-but-blocked targets).
