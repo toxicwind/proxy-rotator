@@ -1,0 +1,22 @@
+[package]
+name = "proxy-rotator"
+version = "0.1.0"
+edition = "2021"
+description = "Estate proxy rotator: dead-proxy + latency filters, complex rotation; three pluggable list providers (proxmint, zuli-proxybroker-extended, crawlex)."
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+url = "2"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+async-trait = "0.1"
+tracing = "0.1"
+futures-util = "0.3"
+chrono = "0.4"
+proxmint = "0.1.0"
+zuli-proxybroker-extended = { version = "1.1.0", default-features = false, features = ["geo-bundled"] }
+crawlex = "1.0.6"
+
+[dev-dependencies]
+tracing-subscriber = "0.3"

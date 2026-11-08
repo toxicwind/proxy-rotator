@@ -1,0 +1,29 @@
+{
+  "budget_ms": 3000,
+  "runs": [
+    {
+      "alive": 15,
+      "fetched": 15,
+      "median_ms": 359,
+      "provider": "proxmint",
+      "selected": {
+        "ms": 248,
+        "proxy": "http://184.75.221.82:3118"
+      }
+    },
+    {
+      "alive": 0,
+      "fetched": 0,
+      "provider": "zuli",
+      "selected": null
+    },
+    {
+      "alive": 0,
+      "fetched": 0,
+      "provider": "crawlex",
+      "selected": null
+    }
+  ],
+  "target": "http://195.128.27.253:2095/live/cabtxNjD/a7ztYjf/8102.m3u8",
+  "ts": "20261108T091750Z"
+}
