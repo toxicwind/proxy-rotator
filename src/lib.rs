@@ -11,6 +11,7 @@
 
 pub mod providers;
 pub mod multi_route;
+pub mod rate_limiter;
 
 use std::fmt;
 use std::time::Duration;

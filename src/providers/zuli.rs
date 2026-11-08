@@ -32,19 +32,27 @@ impl crate::Provider for ZuliProvider {
         };
         let mut stream = broker.grab(query);
         let mut out = Vec::new();
-        while let Some(p) = stream.next().await {
-            let mut proxy = Proxy::new(proxy_scheme(&p), &addr_host(&p), addr_port(&p));
-            if let Some(db) = &geo {
-                if let Ok(ip) = addr_host(&p).parse::<std::net::IpAddr>() {
-                    if let Some(c) = db.lookup(ip) {
-                        proxy = proxy.with_country(&c.code);
+        // zuli's provider polling can hang: cap the whole grab, keep partials.
+        let deadline = std::time::Duration::from_secs(20);
+        let grab = tokio::time::timeout(deadline, async {
+            while let Some(p) = stream.next().await {
+                let mut proxy = Proxy::new(proxy_scheme(&p), &addr_host(&p), addr_port(&p));
+                if let Some(db) = &geo {
+                    if let Ok(ip) = addr_host(&p).parse::<std::net::IpAddr>() {
+                        if let Some(c) = db.lookup(ip) {
+                            proxy = proxy.with_country(&c.code);
+                        }
                     }
                 }
+                out.push(proxy);
+                if out.len() >= self.limit {
+                    break;
+                }
             }
-            out.push(proxy);
-            if out.len() >= self.limit {
-                break;
-            }
+        })
+        .await;
+        if grab.is_err() {
+            tracing::warn!(provider = "zuli", "grab deadline hit; keeping {} proxies", out.len());
         }
         out
     }
