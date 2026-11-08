@@ -10,6 +10,7 @@
 //!   live in `providers/` and all implement this (tests compare all three).
 
 pub mod providers;
+pub mod multi_route;
 
 use std::fmt;
 use std::time::Duration;

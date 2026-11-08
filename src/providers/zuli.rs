@@ -24,33 +24,29 @@ impl crate::Provider for ZuliProvider {
         proxybroker::install_default_crypto_provider();
         let geo = proxybroker::geo::GeoDb::bundled().ok();
         let broker = proxybroker::broker::Broker::builder().build();
-        let query = proxybroker::broker::FindQuery::builder()
-            .limit(self.limit)
-            .build();
-        match broker.find(query).await {
-            Ok(mut stream) => {
-                let mut out = Vec::new();
-                while let Some(p) = stream.next().await {
-                    let mut proxy = Proxy::new(proxy_scheme(&p), &addr_host(&p), addr_port(&p));
-                    if let Some(db) = &geo {
-                        if let Ok(ip) = addr_host(&p).parse::<std::net::IpAddr>() {
-                            if let Some(c) = db.lookup(ip) {
-                                proxy = proxy.with_country(&c.code);
-                            }
-                        }
-                    }
-                    out.push(proxy);
-                    if out.len() >= self.limit {
-                        break;
+        // grab = raw list, no check (our pool probes anyway). `find` would
+        // require `types` and adds zuli's own checker — wrong layer here.
+        let query = proxybroker::broker::GrabQuery {
+            countries: None,
+            limit: Some(self.limit),
+        };
+        let mut stream = broker.grab(query);
+        let mut out = Vec::new();
+        while let Some(p) = stream.next().await {
+            let mut proxy = Proxy::new(proxy_scheme(&p), &addr_host(&p), addr_port(&p));
+            if let Some(db) = &geo {
+                if let Ok(ip) = addr_host(&p).parse::<std::net::IpAddr>() {
+                    if let Some(c) = db.lookup(ip) {
+                        proxy = proxy.with_country(&c.code);
                     }
                 }
-                out
             }
-            Err(e) => {
-                tracing::warn!(error = %e, provider = "zuli", "fetch failed");
-                Vec::new()
+            out.push(proxy);
+            if out.len() >= self.limit {
+                break;
             }
         }
+        out
     }
 }
 

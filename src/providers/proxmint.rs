@@ -5,11 +5,12 @@ use crate::Proxy;
 pub struct ProxmintProvider {
     pub limit: usize,
     pub protocol: Option<&'static str>,
+    pub anonymity: Option<&'static str>,
 }
 
 impl Default for ProxmintProvider {
     fn default() -> Self {
-        Self { limit: 100, protocol: None }
+        Self { limit: 100, protocol: None, anonymity: Some("elite") }
     }
 }
 
@@ -22,6 +23,7 @@ impl crate::Provider for ProxmintProvider {
     async fn fetch(&self) -> Vec<Proxy> {
         let filters = proxmint::Filters {
             protocol: self.protocol,
+            anonymity: self.anonymity,
             sort: Some("score"),
             limit: self.limit,
             ..Default::default()

@@ -63,7 +63,7 @@ async fn main() {
         impl proxy_rotator::Prober for SimpleProber {
             fn probe(&self, p: &Proxy, _t: &str) -> Result<proxy_rotator::ProbeResult, String> {
                 // sync shim: run a small block_on — acceptable for compare tooling
-                _let _client = self.client.clone();
+                let _client = self.client.clone();
                 let proxy = p.clone();
                 let target = self.target.clone();
                 std::thread::scope(|s| {
