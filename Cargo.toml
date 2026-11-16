@@ -2,7 +2,7 @@
 name = "proxy-rotator"
 version = "0.1.0"
 edition = "2021"
-description = "Estate proxy rotator: dead-proxy + latency filters, complex rotation; three pluggable list providers (proxmint, zuli-proxybroker-extended, crawlex)."
+description = "Pens proxy rotator: dead-proxy + latency filters, complex rotation; three pluggable list providers (proxmint, zuli-proxybroker-extended, crawlex)."
 
 [dependencies]
 tokio = { version = "1", features = ["full"] }
