@@ -1,0 +1,2 @@
+module(name = "proxy-rotator", version = "0.0.0")
+# # TODO: bazel_dep(name="rules_rust") for cargo binaries/crates
