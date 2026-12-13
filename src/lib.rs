@@ -1,4 +1,4 @@
-//! Proxy rotator — estate geo-block auto-fix core.
+//! Proxy rotator — pens geo-block auto-fix core.
 //!
 //! TDD contract (tests/rotator_unit.rs pins this API):
 //! - [`Proxy`]: scheme/host/port.

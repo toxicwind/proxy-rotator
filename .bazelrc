@@ -4,7 +4,7 @@ build --remote_local_fallback
 
 # BuildBuddy (emergent 2026-11): opt-in via `--config=buildbuddy`.
 build:buildbuddy --bes_backend=grpc://127.0.0.1:25218
-build:buildbuddy --bes_results_url=http://127.0.0.1:25218/invocation/
+build:buildbuddy --bes_results_url=http://127.0.0.1:25217/invocation/
 common:buildbuddy --remote_cache=grpc://127.0.0.1:25218
 build:buildbuddy --remote_cache_compression
 build:buildbuddy --remote_downloader=grpc://127.0.0.1:25218
