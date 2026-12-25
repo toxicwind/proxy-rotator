@@ -1,0 +1,37 @@
+{
+  "budget_ms": 3000,
+  "runs": [
+    {
+      "alive": 40,
+      "fetched": 40,
+      "median_ms": 582,
+      "provider": "proxmint",
+      "selected": {
+        "ms": 149,
+        "proxy": "http://20.98.234.24:8080"
+      }
+    },
+    {
+      "alive": 40,
+      "fetched": 40,
+      "median_ms": 3648,
+      "provider": "zuli",
+      "selected": {
+        "ms": 307,
+        "proxy": "http://109.172.80.158:443"
+      }
+    },
+    {
+      "alive": 120,
+      "fetched": 120,
+      "median_ms": 2459,
+      "provider": "crawlex",
+      "selected": {
+        "ms": 218,
+        "proxy": "http://34.43.46.91:80"
+      }
+    }
+  ],
+  "target": "https://example.com/",
+  "ts": "20261213T102132Z"
+}

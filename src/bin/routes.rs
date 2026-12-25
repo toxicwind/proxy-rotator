@@ -20,7 +20,7 @@ async fn main() {
     let budget = Duration::from_millis(args.iter().position(|a| a == "--budget-ms").and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(3000));
     let verbose = args.iter().any(|a| a == "--verbose");
 
-    let provider = proxy_rotator::providers::proxmint::ProxmintProvider { limit, ..Default::default() };
+    let provider = proxy_rotator::providers::proxmint::ProxmintProvider::new(limit);
     let fetched = provider.fetch().await;
     println!("target: {target}");
     println!("fetched: {} proxies", fetched.len());

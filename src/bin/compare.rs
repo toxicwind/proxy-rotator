@@ -41,7 +41,7 @@ async fn main() {
 
     let target = target.expect("usage: compare --target <url> [--budget-ms N]");
     let providers: Vec<Box<dyn Provider>> = vec![
-        Box::new(proxy_rotator::providers::proxmint::ProxmintProvider { limit, ..Default::default() }),
+        Box::new(proxy_rotator::providers::proxmint::ProxmintProvider::new(limit)),
         Box::new(proxy_rotator::providers::zuli::ZuliProvider { limit }),
         Box::new(proxy_rotator::providers::crawlex::CrawlexProvider { path: Some("fixtures/proxy-seed.list".into()) }),
     ];

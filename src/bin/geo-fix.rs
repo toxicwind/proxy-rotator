@@ -47,7 +47,7 @@ async fn main() {
     let limit: usize = args.iter().position(|a| a == "--limit").and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok()).unwrap_or(25);
     let target = target.expect("usage: geo-fix <target-url> [--budget-ms N] [--limit N]");
 
-    let provider = proxy_rotator::providers::proxmint::ProxmintProvider { limit, ..Default::default() };
+    let provider = proxy_rotator::providers::proxmint::ProxmintProvider::new(limit);
     let fetched = provider.fetch().await;
     if fetched.is_empty() {
         eprintln!("geo-fix: no proxies from provider");

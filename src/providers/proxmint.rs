@@ -24,6 +24,12 @@ impl Default for ProxmintProvider {
     }
 }
 
+impl ProxmintProvider {
+    pub fn new(limit: usize) -> Self {
+        Self { limit, ..Default::default() }
+    }
+}
+
 #[async_trait::async_trait]
 impl crate::Provider for ProxmintProvider {
     fn name(&self) -> &'static str {

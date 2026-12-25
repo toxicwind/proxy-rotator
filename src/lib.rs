@@ -16,7 +16,7 @@ pub mod rate_limiter;
 use std::fmt;
 use std::time::Duration;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Proxy {
     pub scheme: String,
     pub host: String,
@@ -218,31 +218,114 @@ impl<P: Prober> Pool<P> {
     }
 }
 
-/// Small dynamic geo cache: per (provider, target) → working country + proxy.
-/// This is what makes geo-unlock *dynamic per stream provider* — every provider
-/// and target learns its own unlock pair, cached with a TTL.
+/// Dynamic geo cache: per (provider, target) → working country + proxy.
+/// Memory-first with Argos (Elasticsearch-compatible) write-through
+/// persistence, so learned unlock pairs survive restarts. Best-effort:
+/// Argos failures never break the in-memory path.
 pub struct GeoCache {
     ttl: Duration,
     map: std::collections::HashMap<String, (String, Proxy, std::time::Instant)>,
+    argos_url: Option<String>,
+    index: String,
+}
+
+fn cache_doc_id(provider: &str, target: &str) -> String {
+    format!("{provider}|{target}")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect()
 }
 
 impl GeoCache {
     pub fn new(ttl: Duration) -> Self {
-        Self { ttl, map: std::collections::HashMap::new() }
+        Self { ttl, map: std::collections::HashMap::new(), argos_url: None, index: "proxy-geo-cache".to_string() }
+    }
+
+    /// Memory + Argos persistence (ES-compat API at `url`, e.g. http://127.0.0.1:25254).
+    pub fn with_argos(ttl: Duration, url: &str, index: &str) -> Self {
+        Self { ttl, map: std::collections::HashMap::new(), argos_url: Some(url.trim_end_matches('/').to_string()), index: index.to_string() }
+    }
+
+    /// Env-configured cache: PROXY_ROTATOR_ARGOS_URL (default http://127.0.0.1:25254),
+    /// PROXY_ROTATOR_CACHE_INDEX (default proxy-geo-cache), PROXY_ROTATOR_CACHE=off disables persistence.
+    pub fn from_env(ttl: Duration) -> Self {
+        if std::env::var("PROXY_ROTATOR_CACHE").ok().as_deref() == Some("off") {
+            return Self::new(ttl);
+        }
+        let url = std::env::var("PROXY_ROTATOR_ARGOS_URL").unwrap_or_else(|_| "http://127.0.0.1:25254".to_string());
+        let index = std::env::var("PROXY_ROTATOR_CACHE_INDEX").unwrap_or_else(|_| "proxy-geo-cache".to_string());
+        Self::with_argos(ttl, &url, &index)
+    }
+
+    fn argos_key(&self) -> Option<String> {
+        if let Ok(k) = std::env::var("ARGOS_API_KEY") {
+            if !k.trim().is_empty() {
+                return Some(k.trim().to_string());
+            }
+        }
+        let home = std::env::var("HOME").unwrap_or_default();
+        std::fs::read_to_string(format!("{home}/.argos-data/admin.key")).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    }
+
+    fn argos_get(&self, provider: &str, target: &str) -> Option<(String, Proxy)> {
+        let base = self.argos_url.as_ref()?;
+        let id = cache_doc_id(provider, target);
+        let url = format!("{base}/{}/_doc/{id}", self.index);
+        let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(2)).build().ok()?;
+        let mut req = client.get(&url);
+        if let Some(k) = self.argos_key() { req = req.header("Authorization", format!("ApiKey {k}")); }
+        let resp = req.send().ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let body: serde_json::Value = resp.json().ok()?;
+        let src = body.get("_source")?;
+        let expires_at = src.get("expires_at")?.as_i64()?;
+        let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as i64;
+        if expires_at <= now_ms {
+            return None;
+        }
+        let country = src.get("country")?.as_str()?.to_string();
+        let proxy: Proxy = serde_json::from_value(src.get("proxy")?.clone()).ok()?;
+        Some((country, proxy))
+    }
+
+    fn argos_put(&self, provider: &str, target: &str, country: &str, proxy: &Proxy) {
+        let Some(base) = self.argos_url.as_ref() else { return };
+        let id = cache_doc_id(provider, target);
+        let url = format!("{base}/{}/_doc/{id}", self.index);
+        let expires_at = (std::time::SystemTime::now() + self.ttl)
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        let doc = serde_json::json!({
+            "provider": provider,
+            "target": target,
+            "country": country,
+            "proxy": proxy,
+            "expires_at": expires_at,
+        });
+        if let Ok(client) = reqwest::blocking::Client::builder().timeout(Duration::from_secs(2)).build() {
+            let mut req = client.put(&url).json(&doc);
+            if let Some(k) = self.argos_key() { req = req.header("Authorization", format!("ApiKey {k}")); }
+            let _ = req.send();
+        }
     }
 
     pub fn get(&self, provider: &str, target: &str) -> Option<(String, Proxy)> {
         let key = format!("{provider}|{target}");
-        let (country, proxy, at) = self.map.get(&key)?;
-        if at.elapsed() > self.ttl {
-            return None;
+        if let Some((country, proxy, at)) = self.map.get(&key) {
+            if at.elapsed() <= self.ttl {
+                return Some((country.clone(), proxy.clone()));
+            }
         }
-        Some((country.clone(), proxy.clone()))
+        self.argos_get(provider, target)
     }
 
     pub fn set(&mut self, provider: &str, target: &str, country: &str, proxy: &Proxy) {
         let key = format!("{provider}|{target}");
         self.map.insert(key, (country.to_string(), proxy.clone(), std::time::Instant::now()));
+        self.argos_put(provider, target, country, proxy);
     }
 
     pub fn len(&self) -> usize {
